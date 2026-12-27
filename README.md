@@ -24,7 +24,11 @@ herdr plugin link /path/to/herdr-vibe
 
 ## Startup behavior
 
-The plugin makes sure the companion Vibe integration from [`herdr-vibe`](https://github.com/guiand888/herdr-vibe) is in place: it clones that repository to `~/.vibe/plugins/herdr-vibe` when missing and runs its installer, which registers the state-reporting hooks. It requires `vibe`, `git`, and `python3` on `PATH`, skips cleanly when they are absent, and is idempotent.
+The plugin makes sure the companion Vibe integration from [`herdr-vibe`](https://github.com/guiand888/herdr-vibe) is in place: it clones that repository to `~/.vibe/plugins/herdr-vibe` when missing. It requires `vibe`, `git`, and `python3` on `PATH`, skips cleanly when they are absent, and is idempotent.
+
+On Vibe before 3.0.4, bootstrap runs the companion's legacy installer to register user-level hooks. On Vibe 3.0.4 and newer, bootstrap relies on the companion plugin being enabled and skips that installer instead of adding a duplicate registration. If a legacy managed block already exists, bootstrap leaves the hooks and all custom files untouched and prints a warning. Use Vibe's local `/plugins` and `/hooks` commands to verify the effective registration. On Vibe 3.2.1 and newer, bootstrap also warns when Mistral's built-in reporter may be coexisting with the third-party reporter.
+
+If you intentionally use legacy user hooks while the native plugin is disabled, opt out of bootstrap with the marker below and run the legacy installer manually. Bootstrap does not try to infer plugin state across user, project, and administered config layers; its logs ask you to verify the effective configuration in Vibe.
 
 The `[[startup]]` hook runs after every Herdr server start (boot, update, restart, or live handoff — Herdr 0.7.5 or newer; older versions ignore it), so hook updates flow through on each restart. It does **not** run when a plugin is installed or linked into an already-running server. To bootstrap or update without waiting for the next restart:
 
@@ -66,7 +70,11 @@ Guillaume Andre \<mail@guillaumea.fr\>
 
 ## Contributing
 
-Issues and pull requests welcome.
+Issues and pull requests welcome. Run the bootstrap regression tests with:
+
+```bash
+tests/bootstrap-modern-vibe.sh
+```
 
 ## License
 
