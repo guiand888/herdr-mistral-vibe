@@ -21,3 +21,9 @@ title = "Update Vibe integration"
 contexts = ["workspace"]
 platforms = ["linux", "macos"]
 command = ["sh", "scripts/bootstrap-vibe-integration.sh", "--update"]
+
+[[panes]]
+id = "vibe"
+title = "Mistral Vibe"
+placement = "split"
+command = ["vibe"]
