@@ -3,8 +3,10 @@
 #
 # Without arguments (the plugin's [[startup]] hook, Herdr 0.7.5+): clone
 # https://github.com/guiand888/herdr-vibe to ~/.vibe/plugins/herdr-vibe
-# when missing, bring an out-of-range clone back into the supported
-# version range, then run its installer. Idempotent, safe on every start.
+# when missing and bring an out-of-range clone back into the supported
+# version range. Vibe before 3.0.4 uses the legacy installer; on newer
+# versions bootstrap skips it and relies on the native plugin being enabled.
+# Existing legacy hooks and custom files are left untouched.
 #
 # With --update (the plugin's update-vibe-integration action): also pull
 # the latest version when the clone already exists, so bugfixes arrive
@@ -14,7 +16,9 @@
 # and run ~/.vibe/plugins/herdr-vibe/install.sh uninstall
 set -u
 
-VIBE_PLUGIN_DIR="${VIBE_HOME:-$HOME/.vibe}/plugins/herdr-vibe"
+VIBE_HOME_DIR="${VIBE_HOME:-$HOME/.vibe}"
+VIBE_PLUGIN_DIR="$VIBE_HOME_DIR/plugins/herdr-vibe"
+VIBE_HOOKS_FILE="$VIBE_HOME_DIR/hooks.toml"
 VIBE_PLUGIN_REPO="https://github.com/guiand888/herdr-vibe.git"
 OPT_OUT="${HERDR_PLUGIN_CONFIG_DIR:-}/disable-vibe-integration-bootstrap"
 # Compatible range for the cloned plugin. This plugin consumes the
@@ -25,6 +29,35 @@ VIBE_PLUGIN_MIN_VERSION="1.0.0"
 VIBE_PLUGIN_MAX_MAJOR="1"
 
 log() { echo "herdr-vibe: $*"; }
+
+version_at_least() {
+  awk -v have="$1" -v want="$2" 'BEGIN {
+    split(have, have_parts, "[.]")
+    split(want, want_parts, "[.]")
+    for (i = 1; i <= 3; i++) {
+      if ((have_parts[i] + 0) > (want_parts[i] + 0)) exit 0
+      if ((have_parts[i] + 0) < (want_parts[i] + 0)) exit 1
+    }
+    exit 0
+  }'
+}
+
+register_hooks() {
+  version=$(vibe --version 2>/dev/null | awk 'NR == 1 { print $2 }')
+  if [ -z "$version" ] || ! version_at_least "$version" 3.0.4; then
+    "$VIBE_PLUGIN_DIR/install.sh"
+    return
+  fi
+
+  if [ -f "$VIBE_HOOKS_FILE" ] && grep -q '^# >>> herdr-vibe >>>$' "$VIBE_HOOKS_FILE"; then
+    log "warning: Vibe $version supports native plugin hooks and legacy user hooks are present; leaving them unchanged. Verify only one registration with /plugins and /hooks"
+  else
+    log "Vibe $version supports native plugin hooks; skipped the legacy user-hook installer. Verify herdr-vibe is enabled with /plugins"
+  fi
+  if version_at_least "$version" 3.2.1; then
+    log "warning: Vibe $version includes the built-in herdr reporter; verify only one reporter with /plugins and /hooks"
+  fi
+}
 
 if [ "${1:-}" = "--update" ]; then
   UPDATE=1
@@ -95,4 +128,4 @@ if ! version_in_range "$installed"; then
   log "updated the cloned herdr-vibe plugin to $installed"
 fi
 
-"$VIBE_PLUGIN_DIR/install.sh"
+register_hooks
